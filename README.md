@@ -31,6 +31,8 @@ python3 -m monkey_digest.compile_digest \
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
+The compiler and server accept `--audit-receipts PATH` for an independent audit register. The JSON object maps each stack directory name to a receipt containing `sha256sums_sha256` (the SHA-256 of the exact `SHA256SUMS.txt` bytes), `author_ne_auditor: true`, `verdict: "PASS"`, `crit_count: 0`, and `mod_count: 0`. The compiler reports `SEALED` when the receipt matches, the manifest verifies, and it covers the published layers and summary metadata. An edition reports checksum integrity separately in `integrity_status`.
+
 ## HTTP Routes
 
 - `GET /health`, `GET /api/edition`, `GET /edition.json`, `GET /api/stack/<id>/l5`, `GET /api/stack/<id>/branch/<bid>/l5` (read-only)

@@ -15,6 +15,8 @@ import hashlib
 import json
 import os
 import re
+from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -138,101 +140,86 @@ def _strip_md_for_prose(text: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def _clamp_word_window(text: str, min_words: int = 50, max_words: int = 150) -> str:
-    clean = re.sub(r"!+", ".", text)
-    clean = re.sub(r"\s+", " ", clean).strip()
-    words = clean.split()
-    if len(words) > max_words:
-        trimmed = " ".join(words[:max_words]).rstrip(",;:-")
-        last_dot = trimmed.rfind(".")
-        clean = trimmed[: last_dot + 1] if last_dot >= int(len(trimmed) * 0.65) else trimmed + "."
-    words = clean.split()
-    if len(words) < min_words:
-        pad = (
-            " Keeping these limits visible alongside raw receipts might help future engineering runs avoid "
-            "untested assumptions, focus compute on mechanisms that survive scrutiny, and verify any proposed "
-            "change before it reaches production."
-        )
-        clean = (clean.rstrip(".") + "." + pad).strip()
-        words = clean.split()
-        if len(words) > max_words:
-            clean = " ".join(words[:max_words]).rstrip(",;:-") + "."
-    return clean
+def _prose_lines(lines: list[str]) -> Iterator[tuple[int, str]]:
+    """Skip code examples when looking for editorial headings and declarations."""
+    fence = ""
+    for index, line in enumerate(lines):
+        if line.startswith(("    ", "\t")):
+            continue
+        stripped = line.strip()
+        if fence:
+            if len(stripped) >= len(fence) and not stripped.strip(fence[0]):
+                fence = ""
+        elif mark := re.match(r"^(`{3,}|~{3,})", stripped):
+            fence = mark.group()
+        else:
+            yield index, stripped
+
+
+def extract_authored_lead(markdown: str) -> tuple[str | None, str]:
+    """Keep an off-budget section in the source view for editorial correction."""
+    lines = markdown.splitlines(keepends=True)
+    start = None
+    end = len(lines)
+    for index, line in _prose_lines(lines):
+        if start is not None and re.match(r"^#{1,2}[ \t]", line):
+            end = index
+            break
+        if start is None and re.fullmatch(r"##[ \t]+Why It Might Matter(?:[ \t]+#+)?", line, re.I):
+            start = index
+    if start is None:
+        return None, markdown
+    lead = "".join(lines[start + 1:end]).strip()
+    if not 50 <= len(lead.split()) <= 150:
+        return "", markdown
+    return lead, "".join(lines[:start] + lines[end:])
 
 
 def build_why_it_might_matter(
-    title: str,
-    section: str,
-    verdict: str,
-    display_md: str,
-    wwcs: str,
+    title: str, section: str, verdict: str, display_md: str, wwcs: str, audit_status: str = "IN_AUDIT",
 ) -> str:
-    """Return a 50-150 word plain-English, H0-safe conditional narrative."""
-    prose_chunks: list[str] = []
-    for raw in display_md.splitlines():
-        s = raw.strip()
-        if (
-            not s
-            or s.startswith("#")
-            or s.startswith("|")
-            or s.startswith("```")
-            or s.startswith("---")
-            or s.startswith("**Nav:")
-            or s.startswith("Nav:")
-            or s.startswith("Descent:")
-        ):
-            continue
-        cleaned = _strip_md_for_prose(s.lstrip("-* ").strip())
-        if len(cleaned) < 35:
-            continue
-        if re.match(r"^(Verdict|Status|Date|Scope|Path|Hardware|License|Schema|Target|SHA|Audit)\b", cleaned, re.I):
-            continue
-        prose_chunks.append(cleaned)
-        if sum(len(x.split()) for x in prose_chunks) >= 55:
-            break
-
-    gist = " ".join(prose_chunks)
-    if len(gist.split()) > 55:
-        gist = " ".join(gist.split()[:55]).rstrip(",;:-") + "."
-    if gist and not gist.endswith("."):
-        gist += "."
-
-    clean_title = _trim_on_word(_strip_md_for_prose(title), 90)
-    verdict_frame = {
-        "KILLED": (
-            f"This negative result in {section} might matter because ruling out an approach that fails under "
-            "controlled checks saves future compute and prevents fragile ideas from entering production."
-        ),
-        "MIXED": (
-            f"This mixed finding in {section} might matter because separating the narrow pieces that hold up "
-            "from the parts that break lets teams adopt verifiable improvements without inheriting hidden risks."
-        ),
-        "IN_AUDIT": (
-            f"This in-progress review in {section} might matter as an early map of what could work once "
-            "independent verification completes, though no claim should be relied on before sealing."
-        ),
-    }.get(
-        verdict,
-        (
-            f"This result in {section} might matter if the verified behavior holds outside our test harness, "
-            "offering a concrete, auditable building block for reliable local AI infrastructure."
-        ),
+    """Prefer the author's strip and quote only whole passages in a fallback."""
+    lead, _ = extract_authored_lead(display_md)
+    if lead is not None:
+        return lead
+    pending = "This dossier may help readers decide what to test while its overall result remains under review."
+    frame = {
+        "KILLED": "The reported result may help readers decide which approach to set aside.",
+        "MIXED": "The reported result may help readers distinguish where an approach worked from where it failed.",
+        "SURVIVED": "The reported result may help readers choose what to test under different conditions.",
+    }.get(verdict, pending)
+    if verdict == "IN_AUDIT" and audit_status == "SEALED":
+        frame = "This sealed dossier reports judgments for individual components. This summary gives no overall verdict."
+    guide = (
+        "The summary describes the scope of the work. Read its limitations alongside the observations "
+        "before applying them to a different case. The deeper layers provide the details needed to "
+        "check which conclusions the evidence supports and which questions are still open."
     )
+    for paragraph in display_md.split("\n\n"):
+        candidate = paragraph.strip()
+        if not candidate or candidate.startswith(("#", "-", "*", "|", "`", ">", "~")):
+            continue
+        prose = _strip_md_for_prose(candidate)
+        if prose.endswith((".", "?", "!")) and 5 <= len(prose.split()) <= 75:
+            frame += " " + prose
+            break
+    body = f"{frame} {guide}"
+    limit = _strip_md_for_prose(wwcs)
+    if limit.endswith(".") and not limit.endswith("...") and limit not in frame and len((body + " " + limit).split()) <= 150:
+        body += " " + limit
+    return body
 
-    wwcs_clean = _strip_md_for_prose(wwcs)
-    if len(wwcs_clean.split()) > 30:
-        wwcs_clean = " ".join(wwcs_clean.split()[:30]).rstrip(",;:-") + "."
-    if wwcs_clean and not wwcs_clean.endswith("."):
-        wwcs_clean += "."
 
-    if gist:
-        body = f"{verdict_frame} In plain terms for {clean_title}: {gist} Bound to keep in mind: {wwcs_clean}"
-    else:
-        body = (
-            f"{verdict_frame} Specifically, {clean_title} documents measured behavior and explicit failure "
-            f"boundaries so downstream engineering decisions stay grounded in evidence. Bound to keep in mind: {wwcs_clean}"
-        )
-    return _clamp_word_window(body)
+def prepare_top_layer(
+    layer: dict[str, Any], section: str, verdict: str, audit_status: str = "IN_AUDIT",
+) -> tuple[dict[str, Any] | None, str, str]:
+    lead, remaining = extract_authored_lead(layer["markdown"])
+    credits, display_md = extract_primary_credits(remaining)
+    layer["display_markdown"] = display_md
+    wwcs = extract_what_we_cannot_say(display_md)
+    if lead is None:
+        lead = build_why_it_might_matter(layer["title"], section, verdict, display_md, wwcs, audit_status)
+    return credits, lead, wwcs
 
 
 def build_edition_why_it_might_matter(stacks: list[dict[str, Any]], since_last_sip: list[dict[str, Any]]) -> str:
@@ -241,15 +228,14 @@ def build_edition_why_it_might_matter(stacks: list[dict[str, Any]], since_last_s
     n_mixed = sum(1 for s in stacks if s["verdict"] == "MIXED")
     n_survived = sum(1 for s in stacks if s["verdict"] == "SURVIVED")
     n_new = len(since_last_sip)
-    text = (
-        f"This edition gathers {n_total} hash-verified lab dossiers ({n_survived} survived, {n_mixed} mixed, "
-        f"{n_killed} killed; {n_new} updated since your last sip) so you can inspect in minutes what held up "
-        "under adversarial testing and what broke. It might matter because most engineering waste comes from "
-        "shipping plausible ideas whose flaws surface only under tighter budgets, longer contexts, or matched "
-        "controls. Every summary stays conditional on its measured scope, keeps primary credits one click away "
-        "at the top, and links straight down to the raw logs and SHA-256 receipts."
+    n_verified = sum(s["sha256_verified"] for s in stacks)
+    n_pending = n_total - n_survived - n_mixed - n_killed
+    return (
+        f"This edition contains {n_total} dossiers. Checksums match for {n_verified}. The reported verdicts "
+        f"are {n_survived} survived, {n_mixed} mixed, {n_killed} killed and {n_pending} in review. "
+        f"There are {n_new} updates since your last visit. These summaries may help you decide which "
+        "findings to examine. Each dossier gives its audit status separately and links to the underlying evidence."
     )
-    return _clamp_word_window(text)
 
 
 def format_branch_label(branch_id: str, branch_title: str) -> str:
@@ -348,61 +334,125 @@ def infer_section(dir_name: str, text: str) -> str:
 
 
 def infer_verdict(dir_name: str, top_text: str, summary_json: dict[str, Any] | None) -> str:
-    if summary_json:
-        for k in ("verdict", "overall_verdict", "audit_verdict", "status"):
-            v = str(summary_json.get(k, "")).upper()
-            if not v:
+    metadata = summary_json or {}
+    values = [metadata.get(k) for k in ("verdict", "overall_verdict", "audit_verdict", "status")]
+    declaration = re.compile(
+        r"(?:[-*][ \t]+)?[*_`]*(?:overall[ \t]+)?(?:verdict|status)[*_`]*"
+        r"[ \t]*[:—-][*_`]*[ \t]*(.+)$", re.I,
+    )
+    for _, line in _prose_lines(top_text.splitlines()):
+        if match := declaration.fullmatch(line):
+            values.append(match.group(1))
+    labels = [re.sub(r"[_-]+", " ", v.strip(" .!*_`").upper()) for v in values if isinstance(v, str)]
+    # A provisional status can qualify a positive verdict in a different field.
+    pending = r"\b(IN AUDIT|PENDING|UNMEASURED|UNVERIFIED|NOT (?:YET )?(?:AUDITED|CLEARED|VERIFIED|SURVIVED))\b"
+    if any(re.search(pending, label) for label in labels):
+        return "IN_AUDIT"
+    for label in labels:
+        if re.match(r"(?:KILLED|FALSIFIED|REJECTED)\b", label):
+            return "KILLED"
+        if re.search(r"\b(?:MIXED|PARTIAL|BOUNDED|DO NOT INTEGRATE|CLEAN ROOM)\b", label):
+            return "MIXED"
+    if any(label in {"SURVIVED", "PASS", "CLEARED"} for label in labels):
+        return "SURVIVED"
+    return "IN_AUDIT"
+
+
+@dataclass
+class _Manifest:
+    sha256: str | None
+    total: int
+    verified_files: dict[str, str]
+
+    @property
+    def ok(self) -> bool:
+        return bool(self.total) and self.total == len(self.verified_files)
+
+    @property
+    def status(self) -> str:
+        if self.sha256 is None:
+            return "UNVERIFIED (no SHA256SUMS)"
+        counts = f"{len(self.verified_files)}/{self.total}"
+        return f"SHA256 OK ({counts})" if self.ok else f"SHA_MISMATCH ({counts})"
+
+
+def _verify_manifest(stack_dir: Path, allowlist: frozenset[str]) -> _Manifest:
+    sums = stack_dir / "SHA256SUMS.txt"
+    if is_blind_path(sums, allowlist=allowlist) or not sums.is_file():
+        return _Manifest(None, 0, {})
+    root = stack_dir.resolve()
+    with sums.open("rb") as stream:
+        digest = hashlib.sha256()
+        verified: dict[str, str] = {}
+        total = 0
+        for raw in stream:
+            digest.update(raw)
+            line = raw.decode("utf-8", errors="replace").strip()
+            if not line:
                 continue
-            if "MIXED" in v or "DO NOT INTEGRATE" in v or "PARTIAL" in v:
-                return "MIXED"
-            if re.search(r"(?:^|[^A-Z0-9])(KILLED|FALSIFIED|REJECTED)(?:$|[^A-Z0-9])", v):
-                return "KILLED"
-            if re.search(r"(?:^|[^A-Z0-9])(SURVIVED|PASS)(?:$|[^A-Z0-9])", v):
-                return "SURVIVED"
-            if "AUDIT" in v or "PENDING" in v:
-                return "IN_AUDIT"
-    for line in top_text.splitlines():
-        m = re.search(r"\bverdict\b\s*[:*—-]+\s*(.+)", line, re.IGNORECASE)
-        if m:
-            val = m.group(1).upper()
-            if "MIXED" in val or "CLEAN-ROOM" in val or "PARTIAL" in val:
-                return "MIXED"
-            if re.search(r"\b(KILLED|FALSIFIED|REJECTED)\b", val):
-                return "KILLED"
-            if re.search(r"\b(SURVIVED|PASS|CLEARED)\b", val):
-                return "SURVIVED"
-    return "SURVIVED"
+            total += 1
+            entry = re.fullmatch(r"([0-9a-fA-F]{64})[ \t]+\*?(.+)", line)
+            if not entry:
+                continue
+            expected, filename = entry.groups()
+            rel = Path(filename)
+            target = stack_dir / rel
+            if rel.is_absolute() or ".." in rel.parts or is_blind_path(target, allowlist=allowlist):
+                continue
+            if not target.resolve().is_relative_to(root) or not target.is_file():
+                continue
+            actual = hashlib.sha256()
+            with target.open("rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 16), b""):
+                    actual.update(chunk)
+            if actual.hexdigest() == expected.lower():
+                verified[rel.as_posix()] = expected.lower()
+    return _Manifest(digest.hexdigest(), total, verified)
 
 
 def verify_sha256sums(stack_dir: Path, *, allowlist: frozenset[str] = frozenset()) -> tuple[bool, int, int]:
-    sums = stack_dir / "SHA256SUMS.txt"
-    if not sums.is_file() or is_blind_path(sums, allowlist=allowlist):
-        return (False, 0, 0)
-    matched = 0
-    total = 0
-    for line in safe_read_text(sums, allowlist=allowlist).splitlines():
-        s = line.strip()
-        if not s:
-            continue
-        parts = re.split(r"\s+", s, maxsplit=1)
-        if len(parts) != 2:
-            continue
-        expected, rel = parts[0].lower(), parts[1].lstrip("*").strip()
-        if len(expected) != 64 or ".." in Path(rel).parts:
-            total += 1
-            continue
-        target = stack_dir / rel
-        if is_blind_path(target, allowlist=allowlist) or not target.is_file():
-            total += 1
-            continue
-        total += 1
-        h = hashlib.sha256()
-        with open(target, "rb") as fh:
-            for chunk in iter(lambda: fh.read(1 << 16), b""):
-                h.update(chunk)
-        if h.hexdigest().lower() == expected:
-            matched += 1
-    return (total > 0 and matched == total, matched, total)
+    manifest = _verify_manifest(stack_dir, allowlist)
+    return manifest.ok, len(manifest.verified_files), manifest.total
+
+
+def _load_audit_receipts(path: Path | None, allowlist: frozenset[str]) -> dict[str, Any]:
+    """Only the explicitly supplied register, keyed by stack ID, can attest an audit."""
+    if path is None or is_blind_path(path, allowlist=allowlist) or not path.is_file():
+        return {}
+
+    def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        record = dict(pairs)
+        if len(record) != len(pairs):
+            raise ValueError("Duplicate field in audit receipt register")
+        return record
+
+    try:
+        with path.open(encoding="utf-8") as stream:
+            register = json.load(stream, object_pairs_hook=unique_fields)
+    except (ValueError, OSError, RecursionError):
+        return {}
+    return register if isinstance(register, dict) else {}
+
+
+def _audit_status(receipt: Any, manifest: _Manifest, published_files: dict[str, str]) -> str:
+    if not manifest.ok or not isinstance(receipt, dict):
+        return "IN_AUDIT"
+    if receipt.get("sha256sums_sha256") != manifest.sha256 or receipt.get("verdict") != "PASS":
+        return "IN_AUDIT"
+    if receipt.get("author_ne_auditor") is not True:
+        return "IN_AUDIT"
+    if "author_id" in receipt and "auditor_id" in receipt:
+        author, auditor = receipt["author_id"], receipt["auditor_id"]
+        if not isinstance(author, str) or not isinstance(auditor, str) or author.strip().casefold() == auditor.strip().casefold():
+            return "IN_AUDIT"
+    for severity in ("crit_count", "mod_count"):
+        count = receipt.get(severity)
+        if type(count) is not int or count != 0:
+            return "IN_AUDIT"
+    # A passing manifest of unrelated files cannot seal the layers shown to the reader.
+    if not published_files.items() <= manifest.verified_files.items():
+        return "IN_AUDIT"
+    return "SEALED"
 
 
 def classify_layer_files(
@@ -526,19 +576,12 @@ def classify_branches(
         )
         if "top" not in blayers:
             continue
-        btop_md = blayers["top"]["markdown"]
-        bcredits, bdisplay_md = extract_primary_credits(btop_md)
-        blayers["top"]["display_markdown"] = bdisplay_md
         btitle = blayers["top"]["title"]
-        bwwcs = extract_what_we_cannot_say(bdisplay_md)
         branches.append(
             {
                 "id": bid,
                 "label": format_branch_label(bid, btitle),
                 "title": btitle,
-                "primary_credits": bcredits,
-                "why_it_might_matter": build_why_it_might_matter(btitle, "Branch", "SURVIVED", bdisplay_md, bwwcs),
-                "what_we_cannot_say": bwwcs,
                 "layer_order": [k for k in ("top", "l1", "l2", "l3", "l4", "l5") if k in blayers],
                 "layers": blayers,
                 "certifies_zero_unknowns": False,
@@ -696,6 +739,7 @@ def compile_digest(
     *,
     direct_stack_dirs: list[Path] | None = None,
     dag_path: Path | None = None,
+    audit_receipts: Path | None = None,
     sip_state_path: Path | None = None,
     on_your_desk: list[dict[str, Any]] | None = None,
     allowlist: frozenset[str] | None = None,
@@ -711,6 +755,7 @@ def compile_digest(
     seen_hashes: dict[str, str] = sip_state["seen_hashes"]
     seen_meta: dict[str, dict[str, Any]] = sip_state["seen_meta"]
 
+    receipts = _load_audit_receipts(audit_receipts, effective_allowlist)
     candidate_dirs: list[Path] = []
     seen_resolved: set[Path] = set()
     skipped_blind_count = 0
@@ -769,30 +814,39 @@ def compile_digest(
             continue
         branches = classify_branches(stack_dir, stack_name, inline_l5=inline_l5, allowlist=effective_allowlist)
 
-        summary_json: dict[str, Any] | None = None
+        published_files = {layer["filename"]: layer["sha256_full"] for layer in layers.values()}
+        for branch in branches:
+            for layer in branch["layers"].values():
+                published_files[f"{branch['id']}/{layer['filename']}"] = layer["sha256_full"]
+
+        summary_json = None
         for cand in ("summary_machine.json", "cat_summary.json", "audit_summary.json", "verification_summary.json"):
             sp = stack_dir / cand
             if sp.is_file() and not is_blind_path(sp, allowlist=effective_allowlist):
                 try:
-                    summary_json = json.loads(safe_read_text(sp, allowlist=effective_allowlist))
-                except (OSError, json.JSONDecodeError):
-                    summary_json = None
+                    raw_summary = safe_read_text(sp, allowlist=effective_allowlist)
+                    published_files[cand] = hashlib.sha256(raw_summary.encode("utf-8")).hexdigest()
+                    data = json.loads(raw_summary)
+                    if isinstance(data, dict):
+                        summary_json = data
+                except (OSError, ValueError):
+                    pass
                 break
 
-        sha_ok, sha_matched, sha_total = verify_sha256sums(stack_dir, allowlist=effective_allowlist)
+        manifest = _verify_manifest(stack_dir, effective_allowlist)
+        audit_status = _audit_status(receipts.get(stack_name), manifest, published_files)
         top_md = layers["top"]["markdown"]
-        primary_credits, top_display_md = extract_primary_credits(top_md)
-        layers["top"]["display_markdown"] = top_display_md
         title = layers["top"]["title"]
         section = infer_section(stack_name, top_md)
-        verdict = "IN_AUDIT" if sha_total == 0 else infer_verdict(stack_name, top_md, summary_json)
-        wwcs_text = extract_what_we_cannot_say(top_display_md)
-        why_might_matter = build_why_it_might_matter(title, section, verdict, top_display_md, wwcs_text)
-        audit_status = (
-            f"SEALED ({sha_matched}/{sha_total} SHA256 OK)"
-            if sha_ok
-            else ("IN_AUDIT (unsealed)" if sha_total == 0 else f"SHA_MISMATCH ({sha_matched}/{sha_total})")
-        )
+        verdict = infer_verdict(stack_name, top_md, summary_json) if manifest.ok else "IN_AUDIT"
+        primary_credits, why_might_matter, wwcs_text = prepare_top_layer(layers["top"], section, verdict, audit_status)
+        for branch in branches:
+            branch_top = branch["layers"]["top"]
+            branch_verdict = infer_verdict(branch["id"], branch_top["markdown"], None)
+            branch["primary_credits"], branch["why_it_might_matter"], branch["what_we_cannot_say"] = prepare_top_layer(
+                branch_top, "Branch", branch_verdict, audit_status,
+            )
+        top_display_md = layers["top"]["display_markdown"]
         tags, entities = extract_tags_and_entities(stack_name, layers)
         mtime = dt.datetime.fromtimestamp(stack_dir.stat().st_mtime, tz=dt.timezone.utc).replace(
             microsecond=0
@@ -800,6 +854,9 @@ def compile_digest(
 
         hash_input = json.dumps(
             {
+                "integrity_status": manifest.status,
+                "sha256sums_sha256": manifest.sha256,
+                "audit_status": audit_status,
                 "layers": {k: layers[k]["sha256"] for k in sorted(layers.keys())},
                 "branches": {
                     b["id"]: {k: b["layers"][k]["sha256"] for k in sorted(b["layers"].keys())}
@@ -812,14 +869,13 @@ def compile_digest(
         prev_hash = seen_hashes.get(stack_name)
         prev_info = seen_meta.get(stack_name, {})
         prev_verdict = prev_info.get("verdict")
-        prev_sha_ok = prev_info.get("sha_verified")
 
         change_kind: str | None = None
         if prev_hash is None:
             change_kind = "NEW_STACK"
         elif prev_verdict and prev_verdict != verdict:
             change_kind = "VERDICT_CHANGED"
-        elif prev_sha_ok is False and sha_ok:
+        elif prev_info.get("audit_status") == "IN_AUDIT" and audit_status == "SEALED":
             change_kind = "AUDIT_SEALED"
         elif prev_hash != content_hash:
             change_kind = "SHA_UPDATED"
@@ -835,8 +891,10 @@ def compile_digest(
                 "why_it_might_matter": why_might_matter,
                 "what_we_cannot_say": wwcs_text,
                 "locked": False,
-                "sha256_verified": sha_ok,
-                "sha256_counts": f"{sha_matched}/{sha_total}",
+                "integrity_status": manifest.status,
+                "sha256sums_sha256": manifest.sha256,
+                "sha256_verified": manifest.ok,
+                "sha256_counts": f"{len(manifest.verified_files)}/{manifest.total}",
                 "updated_utc": mtime,
                 "content_hash": content_hash,
                 "change_kind": change_kind,
@@ -914,7 +972,11 @@ def compile_digest(
         "morning_briefing": {
             "why_this_edition_might_matter": build_edition_why_it_might_matter(stacks, since_last_sip),
             "since_last_sip": since_last_sip,
-            "on_your_desk_max5": (on_your_desk or [])[:5],
+            # Preserve the v1 key. Input priority determines the three primary choices.
+            "on_your_desk_max5": [
+                {**item, "choice_role": "primary" if index < 3 else "secondary"}
+                for index, item in enumerate((on_your_desk or [])[:4])
+            ],
             "blind_padlocks": blind_padlocks,
         },
         "sections": present_sections,
@@ -931,6 +993,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--root", action="append", type=Path, default=[], help="Results root directory (repeatable)")
     ap.add_argument("--direct-dir", action="append", type=Path, default=[], help="Direct stack directory (repeatable)")
     ap.add_argument("--dag-path", type=Path, default=None, help="Optional GSN/DAG JSON file")
+    ap.add_argument("--audit-receipts", type=Path, help="Independent audit receipt JSON keyed by stack ID")
     ap.add_argument("--sip-state", type=Path, default=None, help="Optional sip_state.json path")
     ap.add_argument("--allow-unblinded", action="append", default=[], help="Explicitly unblinded directory name")
     ap.add_argument("--offline-snapshot", action="store_true")
@@ -945,6 +1008,7 @@ def main(argv: list[str] | None = None) -> int:
         roots,
         direct_stack_dirs=args.direct_dir,
         dag_path=args.dag_path,
+        audit_receipts=args.audit_receipts,
         sip_state_path=args.sip_state,
         allowlist=allowlist,
         is_offline_snapshot=args.offline_snapshot,

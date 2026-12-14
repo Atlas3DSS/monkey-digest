@@ -90,6 +90,7 @@ class MonkeyDigestServer(ThreadingHTTPServer):
         roots: list[Path],
         direct_stack_dirs: list[Path] | None = None,
         dag_path: Path | None = None,
+        audit_receipts: Path | None = None,
         state_dir: Path,
         web_dir: Path = DEFAULT_WEB_DIR,
         scratchpad_dir: Path | None = None,
@@ -104,6 +105,7 @@ class MonkeyDigestServer(ThreadingHTTPServer):
         self.roots = list(roots)
         self.direct_stack_dirs = list(direct_stack_dirs or [])
         self.dag_path = dag_path
+        self.audit_receipts = audit_receipts
         self.state_dir = state_dir
         self.sip_state_path = state_dir / "sip_state.json"
         self.web_dir = web_dir
@@ -134,6 +136,7 @@ class MonkeyDigestServer(ThreadingHTTPServer):
                 self.roots,
                 direct_stack_dirs=self.direct_stack_dirs,
                 dag_path=self.dag_path,
+                audit_receipts=self.audit_receipts,
                 sip_state_path=self.sip_state_path,
                 on_your_desk=self.on_your_desk,
                 allowlist=self.allowlist,
@@ -344,7 +347,10 @@ class MonkeyDigestHandler(BaseHTTPRequestHandler):
                 ed = self.server.edition
                 now_utc = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
                 seen_hashes = {s["id"]: s["content_hash"] for s in ed.get("stacks", [])}
-                seen_meta = {s["id"]: {"verdict": s["verdict"], "sha_verified": s["sha256_verified"]} for s in ed.get("stacks", [])}
+                seen_meta = {
+                    s["id"]: {"verdict": s["verdict"], "sha_verified": s["sha256_verified"], "audit_status": s["audit_status"]}
+                    for s in ed.get("stacks", [])
+                }
                 save_sip_state(self.server.sip_state_path, seen_hashes, now_utc, seen_meta, backup_previous=True)
                 ed_new = self.server.refresh_edition()
                 self._send_json(200, {"ok": True, "last_sip_utc": ed_new["last_sip_utc"], "edition_id": ed_new["edition_id"]})
@@ -492,6 +498,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--root", action="append", type=Path, default=[], help="Results root directory (repeatable)")
     ap.add_argument("--direct-dir", action="append", type=Path, default=[], help="Direct stack directory (repeatable)")
     ap.add_argument("--dag-path", type=Path, default=None)
+    ap.add_argument("--audit-receipts", type=Path, help="Independent audit receipt JSON keyed by stack ID")
     ap.add_argument("--state-dir", type=Path, default=None)
     ap.add_argument("--scratchpad-dir", type=Path, default=None)
     ap.add_argument("--web-dir", type=Path, default=DEFAULT_WEB_DIR)
@@ -517,6 +524,7 @@ def main(argv: list[str] | None = None) -> int:
         roots=roots,
         direct_stack_dirs=args.direct_dir,
         dag_path=args.dag_path,
+        audit_receipts=args.audit_receipts,
         state_dir=state_dir,
         web_dir=args.web_dir,
         scratchpad_dir=args.scratchpad_dir,
