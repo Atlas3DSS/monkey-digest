@@ -1,0 +1,46 @@
+# Monkey Digest
+
+Local-first finite graph-descent research digest server (`atlas-lab-edition/v1`) with fail-closed blind-seal protection, context-grounded lab-partner chat (`monkey-digest-chat/v1`), abstain-by-default deterministic tripwires, an isolated raw-idea scratchpad (`monkey-digest-scratchpad/v1`), and an optional pluggable PVF-T charter spin-off adapter (`monkey-digest-orchestrator/v1`).
+
+Zero third-party Python dependencies are required (Python 3.10+ standard library only).
+
+## Core Invariants
+
+1. **Fail-Closed Blind Seal (`monkey_digest/blind_seal.py`):** Blocks blind-prefixed directories (`fold3*`, `blind_*`), symlinks resolving into blind paths, and payload path leaks before any file open or serialization. Optional explicit unblinded directory names may be allowlisted via `--allow-unblinded` or `MONKEY_DIGEST_ALLOW_UNBLINDED`.
+2. **Hash-Verified Graph-Descent Dossiers (`monkey_digest/compile_digest.py`):** Scans user-supplied `--root` / `--direct-dir` paths (`MONKEY_DIGEST_ROOTS`), verifies `SHA256SUMS.txt` per stack, collapses top primary-credits walls into a single link, generates 50–150 word conditional `why_it_might_matter` strips, and preserves explicit `## What We Cannot Say` bounds (`certifies_zero_unknowns: false`).
+3. **Context-Grounded Lab-Partner Chat (`POST /api/chat`):** Grounds answers in the active card, branch, and layer with clickable SHA-256-pinned citations (`citations[]`). Uses a configured local OpenAI-compatible inference server (`--llm-url`, loopback/LAN guarded) when reachable, and falls back to deterministic `0-NN` extractive grounding (`extractive_offline_0nn`) when offline.
+4. **Abstain-by-Default Deterministic Tripwires (`lfg_mode`):** Supports `off`, `murp_sparse_poke`, and `strict_h0_skeptic`. Never silently overwrites or suppresses answers; emits localized `pokes[]` badges from `<1 ms` deterministic `0-NN` tripwires (`T1_LEDGER_FRAME`, `T2_WHEEL_BRINE`, `T3_MONKEY_SUTTON_FART`) plus optional session-local `T2b_EPHEMERAL_BRINE` keyed by `(span_signature, state_epoch_hash)`. `0 pokes` means no tripwire fired and never certifies truth (`certifies_zero_unknowns: false`).
+5. **Isolated Scratchpad & Zero-SB Default Spin-Off (`monkey_digest/scratchpad.py`):** Stores user notes outside the git repository and outside evidence or ethnographic directories (defaults to XDG user state `~/.local/state/monkey-digest/scratchpad/thoughts.jsonl`, mode `0600`). Every entry is stamped `NOT_PROJECT_EVIDENCE / RAW_IDEA_SCRATCHPAD` (`admissible_as_evidence: false`, `ferm_isolated: true`). Manual spin-off (`POST /api/scratchpad/<id>/spinoff-skeleton`, requiring `confirm_spinoff: true`) exports a pre-filled `fmlrm-pvft-charter-skeleton/v1` JSON/Markdown package locally by default, with optional opt-in Switchboard CLI or HTTP webhook adapters.
+
+## Quick Start
+
+```bash
+# Serve one or more dossier roots locally
+python3 -m monkey_digest.server \
+  --root /path/to/results \
+  --bind 127.0.0.1 \
+  --port 8788
+
+# Compile a standalone offline snapshot with inline L5 layers
+python3 -m monkey_digest.compile_digest \
+  --root /path/to/results \
+  --offline-snapshot --inline-l5 \
+  --out ./edition.json
+
+# Run the self-contained verification suite
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+## HTTP Routes
+
+- `GET /health`, `GET /api/edition`, `GET /edition.json`, `GET /api/stack/<id>/l5`, `GET /api/stack/<id>/branch/<bid>/l5` (read-only)
+- `POST /api/mark-sip`, `POST /api/undo-sip`, `POST /api/reset-sip`, `POST /api/refresh`
+- `GET /api/chat/modes`, `POST /api/chat`
+- `GET /api/scratchpad`, `POST /api/scratchpad`, `DELETE /api/scratchpad/<id>`, `POST /api/scratchpad/<id>/delete`, `POST /api/scratchpad/<id>/promote-draft`
+- `GET /api/orchestrator/status`, `POST /api/scratchpad/<id>/spinoff-skeleton`
+
+All mutating routes enforce strict RFC-8259 JSON parsing (rejecting `NaN`/`Infinity`), iterative nesting depth `<= 64` (A07), a `32 KiB` body cap (`HTTP 413`), and loopback/same-origin `Host`/`Origin` validation (`HTTP 403`).
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).

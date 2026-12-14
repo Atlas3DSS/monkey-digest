@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper-day">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Monkey Digest — Graph-Descent Lab Navigator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="crimson-bar" aria-hidden="true"></div>
+
+  <header class="masthead" role="banner">
+    <div class="masthead-inner">
+      <div class="brand-block">
+        <p class="masthead-kicker">ATLAS RESEARCH · FINITE GRAPH-DESCENT DIGEST</p>
+        <h1 id="masthead-title" class="masthead-title">Monkey Digest</h1>
+      </div>
+      <div class="masthead-actions">
+        <button id="btn-refresh" class="btn btn-quiet" type="button" aria-label="Refresh edition from server">
+          <span class="btn-glyph" aria-hidden="true">↻</span>
+          <span class="btn-label">Refresh</span>
+        </button>
+        <button id="btn-theme" class="btn btn-quiet" type="button" aria-pressed="false">
+          <span class="btn-glyph" aria-hidden="true">◐</span>
+          <span id="theme-label" class="btn-label">Soft Dark</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="provenance-rail" class="provenance-rail" role="status" aria-live="polite">
+      <span id="freshness-badge" class="pill pill-blind">⋯ Loading edition…</span>
+      <span id="edition-meta" class="meta-item">Waiting for edition.json</span>
+      <span id="sip-meta" class="meta-item">Last sip: —</span>
+      <span id="theme-state-meta" class="meta-item">Theme: Paper Day</span>
+      <span id="blind-seal-badge" class="pill pill-blind">■ Blind Seal Active</span>
+    </div>
+
+    <div class="primary-nav" role="tablist" aria-label="Edition sections">
+      <button id="nav-briefing" class="nav-tab" type="button" role="tab" tabindex="0" aria-selected="true" aria-controls="view-briefing" data-view="briefing">
+        <span class="nav-glyph" aria-hidden="true">§</span>
+        <span>Briefing</span>
+      </button>
+      <button id="nav-atlas" class="nav-tab" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="view-atlas" data-view="atlas">
+        <span class="nav-glyph" aria-hidden="true">▤</span>
+        <span>Lab Atlas</span>
+      </button>
+      <button id="nav-reader" class="nav-tab" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="view-reader" data-view="reader">
+        <span class="nav-glyph" aria-hidden="true">¶</span>
+        <span>Reader</span>
+      </button>
+      <button id="nav-gsn" class="nav-tab" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="view-gsn" data-view="gsn">
+        <span class="nav-glyph" aria-hidden="true">◇</span>
+        <span>Gate Map</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="app-main" class="app-main" role="main">
+    <noscript>
+      <section class="card notice-card">
+        <h2>JavaScript Disabled — Runtime JSON Shell Tradeoff</h2>
+        <p>This decoupled static shell renders <code>atlas-lab-edition/v1</code> JSON dynamically in the browser so one bundle runs across localhost, LAN, Android WebView, and GitHub Pages. Without JavaScript, inspect the compiled blind-safe snapshot directly at <a href="edition.json">edition.json</a>. <code>certifies_zero_unknowns: false</code>.</p>
+      </section>
+    </noscript>
+
+    <div id="error-banner" class="alert-banner" role="alert" hidden></div>
+
+    <!-- VIEW 1: MORNING BRIEFING ("Since My Last Sip") -->
+    <section id="view-briefing" class="view-panel" role="tabpanel" aria-labelledby="nav-briefing">
+      <div class="sip-bar card">
+        <div class="sip-summary">
+          <p class="rubric">MORNING BRIEFING · SINCE MY LAST SIP</p>
+          <p id="sip-headline" class="sip-headline">Loading latest lab state transitions…</p>
+        </div>
+        <div class="sip-controls">
+          <button id="btn-mark-sip" class="btn btn-primary" type="button">
+            <span class="btn-glyph" aria-hidden="true">✓</span>
+            <span>Mark Edition Read</span>
+          </button>
+          <button id="btn-undo-sip" class="btn btn-quiet" type="button" hidden>
+            <span class="btn-glyph" aria-hidden="true">↩</span>
+            <span>Undo Sip</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="sip-status-note" class="inline-note" role="status" aria-live="polite" hidden></div>
+
+      <section id="briefing-why-matters" class="card why-matters-box" aria-label="Why this digest might matter" hidden>
+        <p class="rubric">WHY THIS DIGEST MIGHT MATTER</p>
+        <p id="briefing-why-matters-text" class="why-matters-body"></p>
+      </section>
+
+      <div class="briefing-grid">
+        <section class="briefing-bucket" aria-labelledby="heading-desk">
+          <div class="section-header">
+            <h2 id="heading-desk" class="section-title">On Your Desk — Needs GO</h2>
+            <span id="desk-cap-label" class="section-meta">Max 5 decisions</span>
+          </div>
+          <div id="desk-list" class="card-stack"></div>
+        </section>
+
+        <section class="briefing-bucket" aria-labelledby="heading-diff">
+          <div class="section-header">
+            <h2 id="heading-diff" class="section-title">Since My Last Sip</h2>
+            <span id="diff-count-label" class="section-meta">0 transitions</span>
+          </div>
+          <div id="diff-tier1-list" class="card-stack"></div>
+          <div id="diff-tier2-list" class="card-stack"></div>
+          <div id="diff-empty-state" class="card calm-empty" hidden></div>
+        </section>
+
+        <section class="briefing-bucket" aria-labelledby="heading-blind">
+          <div class="section-header">
+            <h2 id="heading-blind" class="section-title">Blind-Sealed Experiments</h2>
+            <span class="section-meta">Metadata-only padlocks</span>
+          </div>
+          <div id="blind-padlocks-list" class="card-stack"></div>
+        </section>
+
+        <details id="quiet-unchanged-wrap" class="quiet-disclosure">
+          <summary id="quiet-unchanged-summary" class="quiet-summary">Quiet / Unchanged Stacks (0)</summary>
+          <div id="quiet-unchanged-list" class="card-stack quiet-body"></div>
+        </details>
+      </div>
+
+      <footer class="edition-end-floor" role="group" aria-label="End of edition marker">
+        <div class="end-mark-rule" aria-hidden="true"></div>
+        <p class="end-mark-text">
+          <strong>■ End of Edition</strong> · Finite briefing complete. Every summary inherits <code>certifies_zero_unknowns: false</code>; descend to L5 for machine-auditable evidence.
+        </p>
+      </footer>
+    </section>
+
+    <!-- VIEW 2: LAB ATLAS (L(-1) + Claim/Entity Search) -->
+    <section id="view-atlas" class="view-panel" role="tabpanel" aria-labelledby="nav-atlas" hidden>
+      <div class="atlas-toolbar card">
+        <div class="search-row">
+          <label for="atlas-search" class="sr-only">Search stacks, claims, tags, and entities</label>
+          <input id="atlas-search" class="search-input" type="search" placeholder="Search titles, claims, tags, entities, L1–L4…" autocomplete="off" spellcheck="false">
+          <button id="btn-clear-search" class="btn btn-quiet" type="button" hidden>Clear</button>
+        </div>
+        <div class="filter-group" role="group" aria-label="Filter by editorial section">
+          <span class="filter-label">Section:</span>
+          <div id="section-filters" class="chip-row"></div>
+        </div>
+        <div class="filter-group" role="group" aria-label="Filter by audit verdict">
+          <span class="filter-label">Verdict:</span>
+          <div id="verdict-filters" class="chip-row"></div>
+        </div>
+      </div>
+
+      <p id="atlas-result-meta" class="result-meta" role="status" aria-live="polite"></p>
+      <div id="atlas-sections-container" class="atlas-sections"></div>
+    </section>
+
+    <!-- VIEW 3: 5-LAYER ZERO-CHROME DESCENT READER (2-Axis Telescoping) -->
+    <section id="view-reader" class="view-panel" role="tabpanel" aria-labelledby="nav-reader" hidden>
+      <div class="reader-top-strip">
+        <button id="btn-reader-back" class="btn btn-quiet" type="button">
+          <span class="btn-glyph" aria-hidden="true">←</span>
+          <span id="reader-back-label">Back to Briefing</span>
+        </button>
+        <p id="reader-breadcrumb" class="breadcrumb"></p>
+      </div>
+
+      <div id="reader-empty" class="card calm-empty" hidden>
+        <p class="rubric">ZERO-CHROME DESCENT READER</p>
+        <h2>Select a Stack to Begin Descent</h2>
+        <p>Choose any briefing item from Morning Briefing, Lab Atlas, or Gate Map to read its 60-second Leader (TOP) and descend layer by layer.</p>
+        <button id="btn-reader-open-atlas" class="btn btn-primary" type="button">Open Lab Atlas</button>
+      </div>
+
+      <article id="reader-article-shell" class="reader-shell" hidden>
+        <!-- VERY FIRST link in article: Primary Credits & Prior Art (collapses verbose top wall without breaking attention dynamics) -->
+        <div id="reader-credits-top" class="reader-credits-top" hidden>
+          <a id="reader-credits-link" class="credits-jump-link" href="#reader-primary-credits">Primary Credits &amp; Prior Art ↓</a>
+        </div>
+
+        <header class="article-header">
+          <div class="article-meta-row">
+            <span id="reader-rubric" class="rubric"></span>
+            <span id="reader-verdict-badge" class="pill"></span>
+            <span id="reader-audit-badge" class="meta-code"></span>
+          </div>
+          <h2 id="reader-title" class="article-title"></h2>
+          <p id="reader-updated" class="article-dateline"></p>
+        </header>
+
+        <!-- Axis 1: Horizontal Branch Pills OUT (for telescoping trees like UNLV q1..q3 & Research Corpus cat01..cat08) -->
+        <div id="reader-branch-bar" class="branch-bar" role="region" aria-label="Telescoping branches" hidden>
+          <span class="bar-label">Branch:</span>
+          <div id="reader-branch-pills" class="chip-row"></div>
+        </div>
+
+        <!-- Axis 2: Sticky Vertical Depth Tabs DOWN (TOP, L1..L4, lazy L5) -->
+        <div id="reader-depth-bar" class="depth-bar-sticky">
+          <div id="reader-layer-tabs" class="depth-tabs" role="tablist" aria-label="Document layers"></div>
+        </div>
+
+        <div id="reader-prose" class="editorial-prose" role="tabpanel"></div>
+
+        <div id="reader-layer-meta" class="layer-meta-bar"></div>
+
+        <details id="reader-primary-credits" class="credits-drawer" hidden>
+          <summary id="reader-primary-credits-summary" class="credits-drawer-summary" tabindex="0">Primary Credits &amp; Prior Art</summary>
+          <div id="reader-primary-credits-body" class="credits-drawer-body editorial-prose"></div>
+        </details>
+
+        <aside id="reader-wwcs" class="wwcs-box" aria-label="What We Cannot Say">
+          <p class="wwcs-heading">▲ What We Cannot Say · <code>certifies_zero_unknowns: false</code></p>
+          <p id="reader-wwcs-text" class="wwcs-body"></p>
+        </aside>
+
+        <nav class="layer-stepper" aria-label="Adjacent layers">
+          <button id="btn-layer-prev" class="btn btn-quiet" type="button">← Previous Layer</button>
+          <button id="btn-layer-next" class="btn btn-primary" type="button">Descend Next Layer →</button>
+        </nav>
+      </article>
+    </section>
+
+    <!-- VIEW 4: GSN GATE MAP (Desktop >900px SVG + Mobile/200%-Zoom <=900px Holloway FAN) -->
+    <section id="view-gsn" class="view-panel" role="tabpanel" aria-labelledby="nav-gsn" hidden>
+      <div class="section-header">
+        <div>
+          <p class="rubric">ASSURANCE SCHEMATIC · BOUNDED GOAL STRUCTURING NOTATION</p>
+          <h2 class="section-title">GSN Gate Map — What Unlocks What</h2>
+        </div>
+        <span id="gsn-count-label" class="section-meta">0 nodes</span>
+      </div>
+
+      <div class="gsn-legend card" role="group" aria-label="Gate status legend">
+        <span class="pill pill-blind">■ BLIND SEALED</span>
+        <span class="pill pill-survived">✓ CLEARED</span>
+        <span class="pill pill-mixed">◐ CONDITIONAL</span>
+        <span class="pill pill-in-audit">⋯ ACTIVE</span>
+        <span class="pill pill-killed">✕ KILLED / BLOCKED</span>
+      </div>
+
+      <!-- Desktop >900px: Interactive Layered SVG Schematic (1:1 >=12px text) -->
+      <div id="gsn-svg-stage" class="gsn-svg-stage card" role="region" tabindex="0" aria-label="Interactive Gate Map schematic">
+        <p id="gsn-pan-hint" class="gsn-pan-hint" hidden>⇄ Scroll horizontally inside schematic to view all downstream stages.</p>
+        <div id="gsn-svg-mount" class="gsn-svg-mount"></div>
+      </div>
+
+      <!-- Selected Node Detail Card (Desktop >900px) -->
+      <div id="gsn-detail-card" class="card gsn-detail-card" role="region" aria-label="Selected gate details" aria-live="polite" hidden></div>
+
+      <!-- Mobile & 200%-Zoom <=900px: C. Michael Holloway FAN Structured Prose (Zero Horizontal Overflow) -->
+      <div id="gsn-fan-stage" class="gsn-fan-stage" role="region" aria-label="Friendly Argument Notation structured gate outline">
+        <p class="fan-intro">Structured view (Holloway Friendly Argument Notation): inspect each gate's premises, unlocks, caveats, and open linked stacks where available.</p>
+        <div id="gsn-fan-list" class="card-stack"></div>
+      </div>
+
+      <aside class="wwcs-box" aria-label="Gate Map Scope">
+        <p class="wwcs-heading">▲ Gate Map Scope · <code>certifies_zero_unknowns: false</code></p>
+        <p class="wwcs-body">Nodes marked BLIND SEALED expose zero hidden metrics or vault contents. Conditional edges reflect pre-registered lab gating rules, not guaranteed downstream outcomes.</p>
+      </aside>
+    </section>
+  </main>
+
+  <!-- Blocking Confirmation Dialog for Tier-1 Regressions before Mark Edition Read (ED-01 / HSI-08) -->
+  <dialog id="sip-confirm-dialog" class="modal-dialog" aria-labelledby="sip-dialog-title">
+    <form method="dialog" class="modal-body">
+      <p class="rubric">TIER-1 REGRESSION INTERLOCK</p>
+      <h2 id="sip-dialog-title" class="modal-title">Acknowledge Changed or Killed Verdicts</h2>
+      <p id="sip-dialog-desc" class="modal-desc"></p>
+      <ul id="sip-dialog-list" class="modal-list"></ul>
+      <div class="modal-actions">
+        <button id="btn-sip-cancel" class="btn btn-quiet" type="button">Cancel — Keep Unread</button>
+        <button id="btn-sip-confirm" class="btn btn-primary" type="button">Acknowledge &amp; Mark Read</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "monkey-digest"
+version = "0.1.0"
+description = "Finite graph-descent research digest server with fail-closed blind seals, context-grounded lab-partner chat, abstain-by-default deterministic tripwires, and an isolated idea scratchpad."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+authors = [{name = "Atlas 3DSS"}]
+
+[project.scripts]
+monkey-digest = "monkey_digest.server:main"
+monkey-digest-compile = "monkey_digest.compile_digest:main"
+
+[tool.setuptools.packages.find]
+include = ["monkey_digest*"]
+
+[tool.setuptools.package-data]
+monkey_digest = ["web/*"]

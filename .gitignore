@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+dist/
+build/
+.pytest_cache/
+.monkey_digest_state/
+scratchpad/
+thoughts.jsonl
+candidate_pvft_drafts/
+edition.json
+sip_state.json
+sip_state.json.prev
