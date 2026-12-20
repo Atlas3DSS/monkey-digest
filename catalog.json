@@ -1,0 +1,92 @@
+{
+  "schema_version": "monkey-digest-catalog/v1",
+  "hub_repository": "Atlas3DSS/monkey-digest",
+  "updated_utc": "2026-12-20",
+  "certifies_zero_unknowns": false,
+  "editions": [
+    {
+      "id": "radiocarbon-dating-and-calibration",
+      "title": "Radiocarbon Dating & Calibration",
+      "layers": ["L0", "L1", "L2", "L3", "L4", "L5"],
+      "repository": "Atlas3DSS/monkey-digest-radiocarbon",
+      "url": "https://github.com/Atlas3DSS/monkey-digest-radiocarbon",
+      "commit_sha": "371ca93b4b72a46ac6fe30233c7e126757df18a4",
+      "license": "LicenseRef-Apache-2.0-WITH-MITNC-1.0",
+      "sha256sums_count": 15,
+      "sha256sums_sha256": "a7b9a73bb46a4e78d77503adeab50b5fe0feaf9671b7e53dc10de071f43f626b",
+      "verifier": "verify_digest.py",
+      "tests_passed": 4,
+      "tests_total": 4,
+      "mve_summary": "Explains radiocarbon decay and IntCal20 calendar calibration from first principles, pinpoints four concrete physical failure modes (Hallstatt plateau, modern carbon contamination, reservoir/old-wood offsets, and unanchored stratigraphy), and cross-pins executable IntCal20 checks.",
+      "companion_pvft": {
+        "repository": "Atlas3DSS/radiocarbon-calibration-pvft",
+        "url": "https://github.com/Atlas3DSS/radiocarbon-calibration-pvft",
+        "commit_sha": "bae29b105d17fda295cf7e90efc3447b8e346c34",
+        "license": "LicenseRef-Apache-2.0-WITH-MITNC-1.0",
+        "sha256sums_count": 18,
+        "sha256sums_sha256": "2bb43e0d5f004c1d57422978da7653a66caf6cf75efdf49e814d780fd7a99cbc",
+        "tests_passed": 11,
+        "tests_total": 11,
+        "gates_passed": 3,
+        "gates_total": 4,
+        "headline": "IntCal20 (9,501 knots, 0 to 55,000 cal BP): 3/4 frozen S=0 gates PASS (RC2-RC4); honest RC1 gate FAIL (2.4245x vs >=2.50x threshold against 3100 BP comparator with 3 local crossings; 9.9118x vs steep 2600 BP slope)."
+      }
+    },
+    {
+      "id": "paleo-fragment-reconstruction",
+      "title": "Paleo Bone-Fragment Reconstruction",
+      "layers": ["L0", "L1", "L2", "L3", "L4", "L5"],
+      "repository": "Atlas3DSS/monkey-digest-paleo-reconstruction",
+      "url": "https://github.com/Atlas3DSS/monkey-digest-paleo-reconstruction",
+      "commit_sha": "c486a323e078a8c0ffa527cec487a5e4bd84e55d",
+      "license": "LicenseRef-Apache-2.0-WITH-MITNC-1.0",
+      "sha256sums_count": 16,
+      "sha256sums_sha256": "e470129ddc354273bb6cf3dd2aed063e6f2f93b3ee4578923741c84cf47c96bd",
+      "verifier": "verify_digest.py",
+      "tests_passed": 4,
+      "tests_total": 4,
+      "mve_summary": "Contrasts multi-specimen skeletal gap-filling with the ker(Pi) null-space wall hit by 1 to 2 isolated fragments (Denisova 3, Hesperopithecus, Deinocheirus, Spinosaurus, Archaeoraptor), and grounds honest epistemic envelopes over single-point hallucinations.",
+      "companion_pvft": {
+        "repository": "Atlas3DSS/paleo-fragment-reconstruction-pvft",
+        "url": "https://github.com/Atlas3DSS/paleo-fragment-reconstruction-pvft",
+        "commit_sha": "f565eb577bb3f9b5d4aa186edc414ff4d1fdab7f",
+        "license": "LicenseRef-Apache-2.0-WITH-MITNC-1.0",
+        "sha256sums_count": 18,
+        "sha256sums_sha256": "62a59437e830106b1dac4b71d1f5362fdbb37da8eba5bfb21471d11f7699f402",
+        "tests_passed": 15,
+        "tests_total": 15,
+        "gates_passed": 4,
+        "gates_total": 4,
+        "headline": "PF1-PF4 4/4 PASS: single-fragment null-space wall (73.48% unobserved variance), 84.39% RMSE drop at K=16 pooled specimens, 100% chimera recall, and 95.02% envelope coverage vs 0.0% point-estimate coverage."
+      }
+    },
+    {
+      "id": "paleoart-constraint-audit",
+      "title": "Paleoart Constraint Audit",
+      "layers": ["L0", "L1", "L2", "L3", "L4", "L5"],
+      "repository": "Atlas3DSS/monkey-digest-paleoart",
+      "url": "https://github.com/Atlas3DSS/monkey-digest-paleoart",
+      "commit_sha": "81b1fe528018e0a84ec6d6b1ae64f3364948e5e9",
+      "license": "LicenseRef-Apache-2.0-WITH-MITNC-1.0",
+      "sha256sums_count": 16,
+      "sha256sums_sha256": "1f964a2a00fc9b3e6318df83e7b209d1fe95befa18cf18485280b7cc779fea27",
+      "verifier": "verify_digest.py",
+      "tests_passed": 4,
+      "tests_total": 4,
+      "mve_summary": "Tracks 1854 Crystal Palace statues and the 1915 to 2025 Spinosaurus timeline using Belnap four-valued triage ([01] fossil-supported, [10] fossil-falsified, [00] unconstrained artistic space, and [11] active peer-reviewed debates routed to specialists with 0 forced winners).",
+      "companion_pvft": {
+        "repository": "Atlas3DSS/paleoart-constraint-audit-pvft",
+        "url": "https://github.com/Atlas3DSS/paleoart-constraint-audit-pvft",
+        "commit_sha": "f9e4d232199c53656a86b490ac16b743a01749da",
+        "license": "LicenseRef-Apache-2.0-WITH-MITNC-1.0",
+        "sha256sums_count": 18,
+        "sha256sums_sha256": "6be9e64605a1d9ff906dd7b7a5bf516a0b871ee104a3b3b0a02e803752e1ebea",
+        "tests_passed": 14,
+        "tests_total": 14,
+        "gates_passed": 4,
+        "gates_total": 4,
+        "headline": "PA1-PA4 4/4 PASS: 6/6 hard osteological falsifications vs 8/8 supported controls, 5/5 mutually exclusive [11] conflict domains routed with 0 forced resolutions, 6/6 soft-tissue [00] abstentions, and 4-era [10] decline."
+      }
+    }
+  ]
+}

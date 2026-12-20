@@ -16,6 +16,16 @@ Zero third-party Python dependencies are required (Python 3.10+ standard library
 4. **Abstain-by-Default Deterministic Tripwires (`lfg_mode`):** Supports `off`, `murp_sparse_poke`, and `strict_h0_skeptic`. Never silently overwrites or suppresses answers; emits localized `pokes[]` badges from `<1 ms` deterministic `0-NN` tripwires (`T1_LEDGER_FRAME`, `T2_WHEEL_BRINE`, `T3_MONKEY_SUTTON_FART`) plus optional session-local `T2b_EPHEMERAL_BRINE` keyed by `(span_signature, state_epoch_hash)`. `0 pokes` means no tripwire fired and never certifies truth (`certifies_zero_unknowns: false`).
 5. **Isolated Scratchpad & Zero-SB Default Spin-Off (`monkey_digest/scratchpad.py`):** Stores user notes outside the git repository and outside evidence or ethnographic directories (defaults to XDG user state `~/.local/state/monkey-digest/scratchpad/thoughts.jsonl`, mode `0600`). Every entry is stamped `NOT_PROJECT_EVIDENCE / RAW_IDEA_SCRATCHPAD` (`admissible_as_evidence: false`, `ferm_isolated: true`). Manual spin-off (`POST /api/scratchpad/<id>/spinoff-skeleton`, requiring `confirm_spinoff: true`) exports a pre-filled `fmlrm-pvft-charter-skeleton/v1` JSON/Markdown package locally by default, with optional opt-in Switchboard CLI or HTTP webhook adapters.
 
+## Published Digest Catalog
+
+Standalone six-layer (`L0`-`L5`), SHA-256-verified Monkey Digest editions cross-pinned to executable companion PVFT repositories. Each edition includes its own offline `verify_digest.py`, unit tests, and `SHA256SUMS.txt` (`certifies_zero_unknowns: false`). Machine-readable registry: [`catalog.json`](catalog.json).
+
+| Edition | Digest Repository (Pinned Commit) | Companion PVFT Repository (Pinned Commit) | Verified Summary |
+|---|---|---|---|
+| **Radiocarbon Dating & Calibration** | [Atlas3DSS/monkey-digest-radiocarbon](https://github.com/Atlas3DSS/monkey-digest-radiocarbon) (`371ca93`, `L0`-`L5`, `15/15` SHA256SUMS, `4/4` tests) | [Atlas3DSS/radiocarbon-calibration-pvft](https://github.com/Atlas3DSS/radiocarbon-calibration-pvft) (`bae29b1`, `18/18` SHA256SUMS, `11/11` tests) | `IntCal20` (`9,501` knots): `3/4` frozen `S=0` gates PASS (`RC2`-`RC4`) plus honest `RC1` Hallstatt wiggle finding (`2.4245x` vs `3100 BP` comparator, `9.9118x` vs steep `2600 BP` slope). |
+| **Paleo Bone-Fragment Reconstruction** | [Atlas3DSS/monkey-digest-paleo-reconstruction](https://github.com/Atlas3DSS/monkey-digest-paleo-reconstruction) (`c486a32`, `L0`-`L5`, `16/16` SHA256SUMS, `4/4` tests) | [Atlas3DSS/paleo-fragment-reconstruction-pvft](https://github.com/Atlas3DSS/paleo-fragment-reconstruction-pvft) (`f565eb5`, `18/18` SHA256SUMS, `15/15` tests) | Denisova 3, Hesperopithecus, and multi-specimen pooling vs single-fragment `ker(Pi)` null-space wall (`PF1`-`PF4` `4/4` PASS). |
+| **Paleoart Constraint Audit** | [Atlas3DSS/monkey-digest-paleoart](https://github.com/Atlas3DSS/monkey-digest-paleoart) (`81b1fe5`, `L0`-`L5`, `16/16` SHA256SUMS, `4/4` tests) | [Atlas3DSS/paleoart-constraint-audit-pvft](https://github.com/Atlas3DSS/paleoart-constraint-audit-pvft) (`f9e4d23`, `18/18` SHA256SUMS, `14/14` tests) | 1854 Crystal Palace and *Spinosaurus* (1915 to 2025) under Belnap `[00]`/`[01]`/`[10]`/`[11]` expert triage (`PA1`-`PA4` `4/4` PASS, `0` forced resolutions). |
+
 ## Quick Start
 
 ```bash
